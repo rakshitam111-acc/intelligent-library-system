@@ -48,34 +48,16 @@ def record_audit(
     )
 
 
-def issue_book_service(
-    db: Session,
-    student_id: int,
-    book_id: int,
-    actor: Optional[User] = None,
-    copy_id: Optional[int] = None,
-) -> Dict[str, Any]:
-    """Issue a specific or available BookCopy enforcing Unit 1 logic & waitlist priority."""
-    student = db.query(Student).filter(Student.id == student_id).first()
-    book = db.query(Book).filter(Book.id == book_id).first()
-    if not student or not book:
-        raise HTTPException(status_code=404, detail="Student or Book not found")
-
-    target_copy: Optional[BookCopy] = None
-    if copy_id is not None:
-        target_copy = db.query(BookCopy).filter(BookCopy.id == copy_id, BookCopy.book_id == book.id).first()
-        if not target_copy:
-            raise HTTPException(status_code=404, detail="Physical BookCopy not found for this book")
-        if target_copy.status != "Available":
-            raise HTTPException(status_code=400, detail=f"Copy {target_copy.accession_number} status is '{target_copy.status}', not Available")
-    else:
+def issue_facts(db: Session, student: Student, book: Book, target_copy: Optional[BookCopy] = None) -> Dict[str, Any]:
+    """The four propositions (P, Q, R, S) behind every issue decision, read from the live database."""
+    has_copies_table = db.query(BookCopy).filter(BookCopy.book_id == book.id).count() > 0
+    if target_copy is None and has_copies_table:
         target_copy = (
             db.query(BookCopy)
             .filter(BookCopy.book_id == book.id, BookCopy.status == "Available")
             .order_by(BookCopy.id.asc())
             .first()
         )
-
     active_count = (
         db.query(Borrowing)
         .filter(Borrowing.student_id == student.id, Borrowing.status.in_(["ACTIVE", "OVERDUE"]))
@@ -112,10 +94,53 @@ def issue_book_service(
     )
 
     p_val = student.is_eligible and (active_count < student.borrow_limit) and (not already_has_book)
-    has_copies_table = db.query(BookCopy).filter(BookCopy.book_id == book.id).count() > 0
     q_val = (target_copy is not None) if has_copies_table else (book.available_copies > 0)
     r_val = student.has_overdue or (student.fine_balance > 0)
     s_val = len(waiting_others) > 0 and (own_res is None or waiting_others[0].priority_rank < own_res.priority_rank)
+
+    return {
+        "p": p_val,
+        "q": q_val,
+        "r": r_val,
+        "s": s_val,
+        "active_count": active_count,
+        "already_has_book": already_has_book,
+        "own_reservation": own_res,
+    }
+
+
+def issue_book_service(
+    db: Session,
+    student_id: int,
+    book_id: int,
+    actor: Optional[User] = None,
+    copy_id: Optional[int] = None,
+) -> Dict[str, Any]:
+    """Issue a specific or available BookCopy enforcing Unit 1 logic & waitlist priority."""
+    student = db.query(Student).filter(Student.id == student_id).first()
+    book = db.query(Book).filter(Book.id == book_id).first()
+    if not student or not book:
+        raise HTTPException(status_code=404, detail="Student or Book not found")
+
+    target_copy: Optional[BookCopy] = None
+    if copy_id is not None:
+        target_copy = db.query(BookCopy).filter(BookCopy.id == copy_id, BookCopy.book_id == book.id).first()
+        if not target_copy:
+            raise HTTPException(status_code=404, detail="Physical BookCopy not found for this book")
+        if target_copy.status != "Available":
+            raise HTTPException(status_code=400, detail=f"Copy {target_copy.accession_number} status is '{target_copy.status}', not Available")
+    else:
+        target_copy = (
+            db.query(BookCopy)
+            .filter(BookCopy.book_id == book.id, BookCopy.status == "Available")
+            .order_by(BookCopy.id.asc())
+            .first()
+        )
+
+    facts = issue_facts(db, student, book, target_copy)
+    active_count, already_has_book, own_res = facts["active_count"], facts["already_has_book"], facts["own_reservation"]
+    p_val, q_val, r_val, s_val = facts["p"], facts["q"], facts["r"], facts["s"]
+    has_copies_table = db.query(BookCopy).filter(BookCopy.book_id == book.id).count() > 0
 
     logic_result = unit1_logic.evaluate_rules(p=p_val, q=q_val, r=r_val, s=s_val, action="ISSUE")
 

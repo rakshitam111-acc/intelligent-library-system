@@ -1,0 +1,10 @@
+{
+  "name": "Vidyora",
+  "image": "mcr.microsoft.com/devcontainers/python:3.12",
+  "updateContentCommand": "pip install -r requirements.txt",
+  "postAttachCommand": "bash .devcontainer/start.sh",
+  "forwardPorts": [8000],
+  "portsAttributes": {
+    "8000": { "label": "Vidyora", "onAutoForward": "openBrowser" }
+  }
+}

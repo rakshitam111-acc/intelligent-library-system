@@ -77,6 +77,7 @@ from backend.services.operations import (
     import_books_from_csv,
     process_qr_scan,
 )
+from backend.walk import build_router as build_walk_router
 from backend.services.payments import (
     build_receipt_pdf,
     create_payment_order_service,
@@ -1625,6 +1626,10 @@ def get_backend_logs(db: Session = Depends(get_db)) -> Dict[str, Any]:
         ],
         "recent_traces": list(TRACE_BUFFER),
     }
+
+
+
+app.include_router(build_walk_router(_serialize_overview))
 
 
 # =========================================================================

@@ -1,61 +1,76 @@
-# Intelligent Library Management System (UE25CS2301)
+# Vidyora, an Intelligent Library (UE25CS2301)
 
-Production-grade AI Library Management System built with **FastAPI**, **PostgreSQL / SQLite + Alembic**, **JWT Role-Based Access Control (Admin / Librarian / Student)**, **Hybrid AI Recommendations**, **Semantic & Fuzzy Search**, **Analytics & Demand Forecasting**, **QR/Barcode Check-In/Out**, **Email Reminders**, **Bulk CSV Import**, and an **Accessible Glassmorphism UI** (Deep Aubergine `#3A0F34`, Ice Silver `#DDE3E8`, Marigold `#EAAA00` with Dark & Light modes).
+Pick a student and a book, then follow that one request through the library. Six stations answer one question
+each, using one course unit.
 
-## System Architecture
+**Live demo (read-only, sample data):** https://neonjava.github.io/Vidyora/
+
+Press **Show me around** for a short guided tour.
+
+| Station | Unit | Question it answers |
+| :--- | :--- | :--- |
+| At the gate | 1 Logic | Can this student take this book? |
+| At the shelf | 2 Counting | How many sets of books could they still take? |
+| In the card catalogue | 3 Relations and functions | How are students, cards and books connected? |
+| In the almanac | 4 Recurrence | How many copies will be on the shelf in coming weeks? |
+| On the floor | 5 Graph theory | What is the shortest way to the book? |
+| At the purchase desk | 6 Optimisation | How many more copies should we buy? |
+
+The app also has:
+
+- **Counter:** add students and books, issue, return, renew, pay fines, search, and manage accounts.
+- **QR kit:** print student cards, book tags and room signs, then scan them with a phone.
+
+Weekly return rate, book prices and budget are assumed values, not real data.
+
+## System architecture
 
 ```mermaid
-flowchart LR
-  UI["Glassmorphism SPA (Admin / Librarian / Student + Dark/Light Mode)"]
-  API["FastAPI + OpenAPI (/docs) + JWT RBAC"]
-  CIRC["Circulation & Ops (Renewals, Fines, QR, CSV, Email, Audit Log)"]
-  AI["Hybrid AI Recommender & Semantic/Fuzzy Search"]
-  AN["Analytics & Demand Forecasting"]
-  LAB["Insights Lab (Discrete Math Units 1–6)"]
-  DB[("PostgreSQL (Prod) / SQLite (Dev) + Alembic")]
-
-  UI -->|HTTPS / Bearer JWT| API
-  API --> CIRC
-  API --> AI
-  API --> AN
-  API --> LAB
-  CIRC --> DB
-  AI --> DB
-  AN --> DB
+flowchart TD
+  UI["Browser: the walk, Counter, QR kit"] --> API["FastAPI (backend/main.py)"]
+  API --> WALK["The walk (backend/walk.py)"]
+  API --> SERV["Services: loans, fines, QR, CSV, reminders"]
+  API --> SMART["Search, recommendations, analytics"]
+  WALK --> ENG["Six maths engines, one per unit"]
+  WALK --> SERV
+  SERV -->|issue rule| ENG
+  API --> DB[("SQLite, or PostgreSQL")]
 ```
 
-## Key Features
-- **Authentication & RBAC:** HS256 JWT tokens (`PyJWT` + `bcrypt`), self-registration, and separate role dashboards for **Admin**, **Librarian**, and **Student**.
-- **Full Circulation:** 14-day due dates, online renewals (+7 days, max 2, waitlist-checked), ₹10/day overdue fines, fine settlement, overdue sweeper, reservation queues, and immutable **Audit Log**.
-- **Hybrid AI & Search:** Content-based TF-IDF + User-User Collaborative Filtering recommendations (`GET /api/ai/recommendations`) and typo/synonym-tolerant Natural-Language Search (`GET /api/ai/search`).
-- **Analytics Dashboard:** Live demand forecasting, popular titles, overdue trends by department, and low-stock / out-of-stock inventory alerts (`GET /api/analytics/overview`).
-- **Library Operations:** QR SVG generation (`GET /api/library/books/{id}/qr`), smart QR/Barcode check-in & check-out (`POST /api/library/scan`), SMTP/simulated overdue & due-soon email reminders (`POST /api/notifications/send-reminders`), and bulk CSV book import (`POST /api/library/books/import-csv`).
-- **Insights Lab (Units 1–6):** Propositional Logic & Inference, Combinatorics & Induction, Relations/Matrices/Hasse Diagrams, Recurrence Relations, Graph Theory & Huffman Codes, and Gradient/Hessian/Lagrange Optimization explaining live system decisions.
-- **UI & Accessibility:** Responsive Glassmorphism design in Deep Aubergine (`#3A0F34`), Ice Silver (`#DDE3E8`), and Marigold (`#EAAA00`) with Dark/Light theme toggle, skip link, ARIA attributes, and keyboard focus rings.
+The front end is plain HTML, CSS and JavaScript. The walk and the issue desk use the same logic rule, so they
+give the same decision.
 
-## Demo Accounts
-| Role | Username | Password |
-| :--- | :--- | :--- |
-| **Admin** | `admin` | `admin123` |
-| **Librarian** | `librarian` | `lib123` |
-| **Student (Eligible)** | `4GM24CS001` | `student123` |
-| **Student (Overdue)** | `4GM24AI008` | `student123` |
+## Run it
 
-## Running Locally (SQLite Dev)
 ```bash
 pip install -r requirements.txt
 alembic upgrade head
 python run.py
 ```
-Open `http://127.0.0.1:8000` in your browser, or view interactive OpenAPI docs at `http://127.0.0.1:8000/docs`.
 
-## Running with Docker Compose (PostgreSQL Production Stack)
-```bash
-docker compose up --build
-```
-This launches PostgreSQL 16 (`db`), runs `alembic upgrade head`, and starts FastAPI (`web`) on port `8000`.
+Open http://127.0.0.1:8000. API docs are at http://127.0.0.1:8000/docs.
 
-## Running Tests & Coverage (>80% Gate)
+To run it without installing anything:
+
+[![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/neonjava/Vidyora?ref=vidyora-ui)
+
+Press **Create codespace**, then open port 8000 from the **Ports** tab. Keep the port private.
+
+## Demo accounts
+
+| Role | Username | Password |
+| :--- | :--- | :--- |
+| Admin | `admin` | `admin123` |
+| Librarian | `librarian` | `lib123` |
+| Student (eligible) | `4GM24CS001` | `student123` |
+| Student (overdue) | `4GM24AI008` | `student123` |
+
+## Tests
+
 ```bash
-pytest --cov=backend --cov-report=term-missing --cov-fail-under=80 -v
+pytest --cov=backend --cov-fail-under=80
 ```
+
+## Update the live demo
+
+Run `python scripts/build_pages.py <folder>` and publish that folder on the `gh-pages` branch.
