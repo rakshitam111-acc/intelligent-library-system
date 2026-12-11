@@ -50,21 +50,6 @@ python run.py
 
 Open http://127.0.0.1:8000. API docs are at http://127.0.0.1:8000/docs.
 
-To run it without installing anything:
-
-[![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/neonjava/Vidyora?ref=vidyora-ui)
-
-Press **Create codespace**, then open port 8000 from the **Ports** tab. Keep the port private.
-
-## Demo accounts
-
-| Role | Username | Password |
-| :--- | :--- | :--- |
-| Admin | `admin` | `admin123` |
-| Librarian | `librarian` | `lib123` |
-| Student (eligible) | `4GM24CS001` | `student123` |
-| Student (overdue) | `4GM24AI008` | `student123` |
-
 ## Tests
 
 ```bash
